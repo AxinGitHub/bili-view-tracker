@@ -5,6 +5,20 @@
 
 A tiny, dependency-free Bilibili view-count tracker with a leaderboard and trend charts.
 
+## 截图
+
+**榜单**
+
+![榜单](docs/screenshot-table.png)
+
+**点击任一行展开趋势图**（累计播放曲线 + 每日涨幅柱状图 + 7 日均线）
+
+![趋势图](docs/screenshot-trend.png)
+
+**手机端**（表格自动变成卡片）
+
+<img src="docs/screenshot-mobile.png" alt="手机端" width="320">
+
 ---
 
 ## 功能
