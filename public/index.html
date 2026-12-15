@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>B站播放量统计</title>
+<style>
+  :root {
+    --pink: #fb7299;
+    --pink-dark: #e05a83;
+    --pink-light: #fff0f4;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #1f2329;
+    --text2: #6b7280;
+    --text3: #9ca3af;
+    --border: #eef0f3;
+    --blue: #23ade5;
+    --up: #d4380d;
+    --down: #389e0d;
+    --shadow: 0 1px 4px rgba(31, 35, 41, 0.05);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  .topbar {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .topbar .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .topbar .logo {
+    width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+    background: linear-gradient(135deg, #fb7299, #fc8bab);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 17px; font-weight: 700;
+  }
+  .topbar h1 { font-size: 17px; font-weight: 700; white-space: nowrap; }
+  .topbar .sub { font-size: 12px; color: var(--text3); margin-top: 1px; white-space: nowrap; }
+  .topbar .actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .btn {
+    height: 36px; padding: 0 14px; border-radius: 9px;
+    font-size: 13px; cursor: pointer; display: inline-flex;
+    align-items: center; gap: 5px; transition: all .15s;
+    border: 1px solid var(--border); background: var(--card); color: var(--text2);
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--pink); color: var(--pink); }
+  .btn.primary {
+    background: var(--pink); border-color: var(--pink); color: #fff; font-weight: 600;
+  }
+  .btn.primary:hover { background: var(--pink-dark); }
+
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 16px 16px 50px; }
+
+  /* 筛选栏 */
+  .filterbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .filterbar .seg { display: inline-flex; background: var(--card); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+  .filterbar .seg button {
+    border: none; background: none; padding: 8px 13px; font-size: 13px;
+    color: var(--text2); cursor: pointer; transition: all .15s; white-space: nowrap;
+  }
+  .filterbar .seg button + button { border-left: 1px solid var(--border); }
+  .filterbar .seg button.active { background: var(--pink); color: #fff; font-weight: 600; }
+  .filterbar .custom { display: none; align-items: center; gap: 6px; }
+  .filterbar .custom.show { display: inline-flex; }
+  .filterbar .custom input {
+    width: 100px; height: 34px; border: 1px solid var(--border); border-radius: 8px;
+    padding: 0 9px; font-size: 13px; outline: none; background: var(--card);
+  }
+  .filterbar .custom input:focus { border-color: var(--pink); }
+  .filterbar .hint { font-size: 12px; color: var(--text3); margin-left: auto; }
+  .hint-m { display: none; }
+
+  .notice { margin-bottom: 12px; }
+  .notice .bar {
+    background: #fff7e6; color: #b26a00; border: 1px solid #ffe4b5;
+    border-radius: 9px; padding: 9px 13px; font-size: 13px; display: none;
+  }
+  .notice .bar.error { background: #fff0f0; color: #d4380d; border-color: #ffc5c5; }
+
+  /* 表格（横向可滑动） */
+  .table-box {
+    background: var(--card); border-radius: 12px; box-shadow: var(--shadow);
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    text-align: left; font-size: 12px; color: var(--text2); font-weight: 600;
+    padding: 11px 8px; border-bottom: 1px solid var(--border);
+    background: #fafbfc; white-space: nowrap;
+  }
+  tbody td {
+    padding: 11px 8px; border-bottom: 1px solid var(--border);
+    font-size: 13px; vertical-align: middle;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: #fafbfc; }
+
+  .cell-cover img {
+    width: 88px; height: 50px; object-fit: cover; border-radius: 7px;
+    display: block; background: #f0f1f3;
+  }
+  .cell-name { display: flex; align-items: center; gap: 10px; }
+  .cell-name .cover-thumb {
+    width: 88px; height: 50px; object-fit: cover; border-radius: 7px;
+    display: block; background: #f0f1f3; flex-shrink: 0;
+  }
+  .cell-name .name-text { min-width: 0; }
+  .cell-name .alias { font-size: 14px; font-weight: 600; line-height: 1.4; }
+  .cell-name .bili-title {
+    font-size: 11px; color: var(--text3); margin-top: 2px;
+    max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .cell-name .up { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .cell-view { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cell-date { color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cell-rank { text-align: center; color: var(--text3); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cell-num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .cell-num.main { font-weight: 700; font-size: 15px; }
+  .cell-num.sub { color: var(--text2); }
+  .cell-gap { color: var(--text2); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .gain { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; white-space: nowrap; }
+  .gain.pos { color: var(--up); }
+  .gain.neg { color: var(--down); }
+  .gain.zero { color: var(--text3); }
+  .top-row td { background: #fff7f9; }
+  .badge-1 { display: inline-block; font-size: 10px; font-weight: 700; color: #fff; background: var(--pink); border-radius: 4px; padding: 1px 5px; margin-left: 4px; vertical-align: 1px; }
+  .cell-meta { color: var(--text2); font-size: 12px; white-space: nowrap; }
+  .cell-ops { white-space: nowrap; }
+  .link-btn { color: var(--blue); text-decoration: none; font-size: 12px; margin-right: 8px; }
+  .link-btn:hover { text-decoration: underline; }
+  .del-btn {
+    border: none; background: none; color: var(--text3); font-size: 12px;
+    cursor: pointer; padding: 4px 6px; border-radius: 6px;
+  }
+  .del-btn:hover { color: #d4380d; background: #fff0f0; }
+  .ops { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .ops .link-btn, .ops .del-btn { margin: 0; padding: 3px 6px; border-radius: 6px; }
+  .ops .link-btn:hover { background: #eef8fd; text-decoration: none; }
+  .pair > span { display: block; }
+
+  /* 电脑：表格全部列直接放下，不出横向滚动条 */
+  @media (min-width: 1024px) {
+    thead th:first-child, tbody tr[data-bvid] td:first-child { padding-left: 14px; }
+    thead th:last-child, tbody tr[data-bvid] td:last-child { padding-right: 14px; }
+  }
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    thead th, tbody tr[data-bvid] td { padding-left: 5px; padding-right: 5px; }
+    tbody td { font-size: 12px; }
+    .cell-num.main { font-size: 14px; }
+    .cell-name { gap: 8px; }
+    .cell-name .cover-thumb { width: 56px; height: 32px; }
+    .cell-name .alias { font-size: 13px; }
+    .cell-name .bili-title { max-width: 110px; }
+  }
+
+  /* 点击行展开趋势图 */
+  tbody tr[data-bvid] { cursor: pointer; }
+  tbody tr.expanded td { background: #fff5f8; }
+  tbody tr.detail-row:hover { background: none; }
+  .detail-row td { padding: 0; background: #fafbfc; }
+  .detail { position: sticky; left: 0; padding: 14px 16px 12px; cursor: default; }
+  .detail-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .detail-title { font-size: 14px; font-weight: 700; margin-right: auto; }
+  .detail-head .btn { height: 30px; padding: 0 12px; font-size: 12px; }
+  .seg { display: inline-flex; background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg.mini button { border: none; background: none; padding: 6px 11px; font-size: 12px; color: var(--text2); cursor: pointer; white-space: nowrap; }
+  .seg.mini button + button { border-left: 1px solid var(--border); }
+  .seg.mini button.active { background: var(--pink); color: #fff; font-weight: 600; }
+  .charts { display: flex; gap: 12px; flex-wrap: wrap; }
+  .chart-card { flex: 1 1 360px; min-width: 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 10px 6px; }
+  .chart-title { font-size: 13px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .chart-title .lg { font-size: 11px; font-weight: 400; color: var(--text3); display: inline-flex; align-items: center; gap: 4px; }
+  .chart-title .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+  .chart-title .lg i.line { height: 2px; width: 14px; border-radius: 1px; }
+  .chart-wrap { position: relative; }
+  .chart-wrap canvas { display: block; touch-action: pan-y; }
+  .chart-guide { position: absolute; width: 1px; background: rgba(31, 35, 41, 0.25); display: none; pointer-events: none; }
+  .chart-tip {
+    position: absolute; display: none; pointer-events: none; z-index: 2;
+    background: rgba(31, 35, 41, 0.88); color: #fff; font-size: 12px; line-height: 1.55;
+    padding: 6px 9px; border-radius: 7px; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .detail-note { font-size: 11px; color: var(--text3); margin-top: 8px; line-height: 1.6; white-space: normal; }
+
+  .empty { text-align: center; padding: 50px 20px; color: var(--text2); }
+  .empty .emoji { font-size: 40px; }
+  .empty .tip { margin-top: 10px; font-size: 14px; }
+
+  /* 模态框 */
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+    display: none; align-items: center; justify-content: center; z-index: 300;
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    background: #fff; border-radius: 14px; width: 400px; max-width: 94vw;
+    padding: 20px; box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+  }
+  .modal h2 { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+  .modal .field { margin-bottom: 12px; }
+  .modal .field label { display: block; font-size: 13px; color: var(--text2); margin-bottom: 5px; }
+  .modal .field input {
+    width: 100%; height: 42px; border: 1px solid var(--border); border-radius: 9px;
+    padding: 0 12px; font-size: 14px; outline: none;
+  }
+  .modal .field input:focus { border-color: var(--pink); }
+  .modal .field .opt { font-size: 11px; color: var(--text3); margin-top: 3px; }
+  .modal .btns { display: flex; gap: 10px; margin-top: 6px; }
+  .modal .btns .btn { flex: 1; justify-content: center; height: 42px; }
+
+  .loading-mask {
+    position: fixed; inset: 0; background: rgba(255,255,255,0.55);
+    display: none; align-items: center; justify-content: center; z-index: 200;
+  }
+  .loading-mask.show { display: flex; }
+  .spinner {
+    width: 34px; height: 34px; border: 3px solid #fcd0dd;
+    border-top-color: var(--pink); border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* 手机端适配 */
+  @media (max-width: 640px) {
+    .topbar { padding: 10px 12px; flex-wrap: wrap; }
+    .topbar h1 { font-size: 16px; }
+    .topbar .actions { margin-left: auto; }
+    .btn { height: 34px; padding: 0 11px; font-size: 12px; }
+    .wrap { padding: 10px 10px 40px; }
+    .filterbar .seg button { padding: 7px 10px; font-size: 12px; }
+    .filterbar .hint { margin-left: 0; width: 100%; }
+    .filterbar .seg { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  }
+
+  /* 窄屏（手机、平板、半屏窗口）表格改成卡片：每个视频一张卡，不用左右滑 */
+  @media (max-width: 1023px) {
+    .hint-pc { display: none; }
+    .hint-m { display: inline; }
+    .table-box { background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+    table { min-width: 0; display: block; }
+    thead { display: none; }
+    tbody { display: block; }
+    tbody tr[data-bvid] {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px;
+      position: relative; padding: 12px; margin-bottom: 10px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+      -webkit-tap-highlight-color: transparent;
+    }
+    tbody tr[data-bvid]:hover { background: var(--card); }
+    tbody tr[data-bvid].top-row { background: #fff7f9; border-color: #ffd6e2; }
+    tbody tr[data-bvid].expanded { border-color: #fcd0dd; border-radius: 12px 12px 0 0; margin-bottom: 0; }
+    tbody tr[data-bvid] td { display: block; padding: 0; border: none; background: none; font-size: 14px; min-width: 0; }
+    tbody tr[data-bvid] td[data-label]::before {
+      content: attr(data-label); display: block; margin-bottom: 2px;
+      font-size: 11px; font-weight: 400; color: var(--text3);
+    }
+    tbody tr[data-bvid] td.cell-name { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding-right: 40px; }
+    .cell-name .cover-thumb { width: 80px; height: 45px; }
+    .cell-name .bili-title { max-width: 100%; }
+    tbody tr[data-bvid] td.cell-rank { position: absolute; top: 12px; right: 12px; font-size: 13px; text-align: right; }
+    tbody tr[data-bvid] td.cell-rank::before { content: '#'; }
+    tbody tr[data-bvid] td.cell-gap { text-align: left; }
+    .cell-num.main { font-size: 16px; }
+    tbody tr[data-bvid] td.td-wide { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; }
+    tbody tr[data-bvid] td.td-wide::before { display: inline; margin: 0; }
+    tbody tr[data-bvid] td.cell-ops { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .ops { flex-direction: row; gap: 6px; }
+    .ops .link-btn, .ops .del-btn { font-size: 13px; padding: 6px 10px; }
+    .ops .link-btn { background: #eef8fd; }
+    .pair > span { display: inline; }
+    .pair > span + span { margin-left: 10px; }
+
+    /* 展开的趋势图接在卡片下面 */
+    tbody tr.detail-row { display: block; margin-bottom: 10px; }
+    .detail-row td { display: block; border: 1px solid #fcd0dd; border-top: none; border-radius: 0 0 12px 12px; overflow: hidden; }
+    .detail { position: static; width: auto !important; padding: 12px 10px 10px; }
+    .detail-title { width: 100%; margin-right: 0; }
+    .chart-card { flex-basis: 100%; }
+  }
+  /* 平板 / 半屏窗口：卡片里指标排 4 列 */
+  @media (min-width: 641px) and (max-width: 1023px) {
+    tbody tr[data-bvid] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    tbody tr[data-bvid] td.td-wide { grid-column: span 2; }
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">B</div>
+      <div>
+        <h1>B站播放量统计</h1>
+        <div class="sub" id="countLabel">正在加载…</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="refreshBtn">↻ 刷新</button>
+      <button class="btn primary" id="addBtn">＋ 添加追踪</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="filterbar">
+      <div class="seg" id="filterSeg">
+        <button data-filter="all" class="active">全部</button>
+        <button data-filter="qian">千播放</button>
+        <button data-filter="wan">万播放</button>
+        <button data-filter="baiwan">百万播放</button>
+        <button data-filter="custom">自定义</button>
+      </div>
+      <div class="custom" id="customBox">
+        <input type="number" id="customMin" placeholder="最小">
+        <span style="color:var(--text3)">—</span>
+        <input type="number" id="customMax" placeholder="最大">
+      </div>
+      <div class="hint"><span class="hint-pc">点击任一行</span><span class="hint-m">点击卡片</span>查看趋势图 · 按北京时间统计</div>
+    </div>
+
+    <div class="notice">
+      <div class="bar" id="noticeBar"></div>
+    </div>
+
+    <div class="table-box">
+      <table>
+        <thead>
+          <tr>
+            <th>排名</th>
+            <th>名称</th>
+            <th class="cell-num">今日初始</th>
+            <th class="cell-num">今日收盘</th>
+            <th class="cell-num">今日涨幅</th>
+            <th class="cell-num">昨日涨幅</th>
+            <th class="cell-num">近1小时</th>
+            <th class="cell-num">近7日均涨</th>
+            <th class="cell-num" title="近7日均涨 − 今日涨幅">较今日</th>
+            <th class="cell-num">距第一</th>
+            <th>赞 / 弹幕</th>
+            <th title="点赞率 / 投币率 / 收藏率，都是除以播放量">赞/币/藏率 %</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty" id="empty">
+        <div class="emoji">📺</div>
+        <div class="tip">还没有追踪任何视频，点击右上角「添加追踪」开始</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 添加追踪模态框（含密码） -->
+  <div class="modal-mask" id="addMask">
+    <div class="modal">
+      <h2>添加追踪</h2>
+      <div class="field">
+        <label>视频链接或 BV 号 <span style="color:var(--up)">*</span></label>
+        <input type="text" id="addInput" placeholder="粘贴 B站视频链接或 BV 号" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>名称（可选）</label>
+        <input type="text" id="addAlias" placeholder="自定义备注名" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>管理密码 <span style="color:var(--up)">*</span></label>
+        <input type="password" id="addPwd" placeholder="输入管理密码" autocomplete="off">
+      </div>
+      <div class="btns">
+        <button class="btn" id="addCancel">取消</button>
+        <button class="btn primary" id="addSubmit">提交</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 密码模态框 -->
+  <div class="modal-mask" id="pwdMask">
+    <div class="modal" style="width:340px">
+      <h2>请输入管理密码</h2>
+      <div class="field">
+        <input type="password" id="pwdInput" placeholder="密码" autocomplete="off">
+      </div>
+      <div class="btns">
+        <button class="btn" id="pwdCancel">取消</button>
+        <button class="btn primary" id="pwdOk">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="loading-mask" id="mask"><div class="spinner"></div></div>
+
+<script src="/app.js?v=20261215c"></script>
+</body>
+</html>

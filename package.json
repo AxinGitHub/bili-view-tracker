@@ -1,0 +1,13 @@
+{
+  "name": "bili-view-tracker",
+  "version": "1.0.0",
+  "description": "B站视频播放量统计工具",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "license": "MIT"
+}

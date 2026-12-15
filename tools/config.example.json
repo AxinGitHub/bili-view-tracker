@@ -1,0 +1,4 @@
+{
+  "trackerUrl": "https://your-site.example.com/",
+  "deployDir": "/path/to/your/deploy/dir"
+}
